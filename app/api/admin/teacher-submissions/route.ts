@@ -112,7 +112,6 @@ export async function GET(request: NextRequest) {
         const uniqueStudents = (items: { studentId: string }[]) => new Set(items.map((item) => item.studentId)).size;
         const latest = (items: { updatedAt: Date; updatedBy?: { name: string } | null }[]) => items.reduce<{ at: Date; by: string | null } | null>((best, item) => !best || item.updatedAt > best.at ? { at: item.updatedAt, by: item.updatedBy?.name ?? null } : best, null);
         const latestMarks = latest(markRows);
-        const latestQuizzes = latest(quizRows);
         const latestQuiz1 = latest(quiz1Rows.map((item)=>({...item,updatedBy:item.firstQuizUpdatedBy??item.updatedBy})));
         const latestQuiz2 = latest(quiz2Rows.map((item)=>({...item,updatedBy:item.secondQuizUpdatedBy??item.updatedBy})));
         const latestHomework = latest(homeworkRows);
