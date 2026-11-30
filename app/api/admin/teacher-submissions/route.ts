@@ -102,7 +102,10 @@ export async function GET(request: NextRequest) {
         const entered = (item: typeof allMarkRows[number], fields: string[]) => { let extra:Record<string,unknown>={};try{extra=JSON.parse(item.extraMarks)}catch{/* corrupt legacy data */} return fields.some((field)=>Number((item as unknown as Record<string,unknown>)[field]??extra[field]??0)>0); };
         const attributedMarkRows = allMarkRows.filter((item) => item.updatedById === teacher.id);
         const markRows = attributedMarkRows.filter((item)=>entered(item,['participation','behavior','workingQuiz','project','finalExam','homework','classActivities','memorizing','oralTest','reading']));
-        const quizRows = allQuizRows.filter((item) => item.updatedById === teacher.id);
+        // Each quiz field has its own editor. A later edit to Quiz 2 changes
+        // the row's generic updatedById, but must not remove the original
+        // Quiz 1 author from their submission count.
+        const quizRows = allQuizRows;
         const quiz1Rows = quizRows.filter((item) => (item.firstQuizUpdatedById ?? (!item.firstQuizUpdatedById && !item.secondQuizUpdatedById ? item.updatedById : null)) === teacher.id && (item.firstQuiz > 0 || item.firstQuizAbsent));
         const quiz2Rows = quizRows.filter((item) => (item.secondQuizUpdatedById ?? (!item.firstQuizUpdatedById && !item.secondQuizUpdatedById ? item.updatedById : null)) === teacher.id && (item.secondQuiz > 0 || item.secondQuizAbsent));
         const homeworkRows = markRows.filter((item)=>entered(item,['homework','behavior']));

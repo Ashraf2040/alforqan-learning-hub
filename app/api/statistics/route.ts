@@ -54,7 +54,11 @@ export async function GET(request: NextRequest) {
   const attendance = () => ({ attended: 0, absent: 0, notRecorded: 0 });
   for (const schoolClass of classes) {
     const assigned=teacher?subjectIds??[]:[...(assignmentSubjectsByClass.get(schoolClass.id)??[])];
-    const links=schoolClass.classSubjects.length?schoolClass.classSubjects.filter((x)=>assigned.includes(x.subjectId)):[...assigned].map((subjectId)=>({subjectId}));
+    // Statistics is an assignment report: the teacher/class assignments and
+    // the teacher's subject assignments define the valid pairs. Requiring a
+    // separate classSubjects link here hid valid marks for classes whose
+    // curriculum-link rows were not populated.
+    const links=[...new Set(assigned)].map((subjectId)=>({subjectId}));
     for (const link of links) {
     const subject = subjects.find((s) => s.id === link.subjectId); if (!subject || requestedSubject && subject.id !== requestedSubject) continue;
     const k = `${schoolClass.id}:${subject.id}`;
@@ -69,11 +73,12 @@ export async function GET(request: NextRequest) {
       let extraMarks:Record<string,unknown>={};try{extraMarks=record?JSON.parse(record.extraMarks):{}}catch{ /* ignore malformed legacy values */ }
       const entered=columns.map((column)=>column.quizAverage?Boolean(quiz&&(quiz.firstQuiz>0||quiz.secondQuiz>0||quiz.firstQuizAbsent||quiz.secondQuizAbsent)):column.field==='finalExam'&&extra.__finalExamAbsent===true?true:(MARK_FIELDS as readonly string[]).includes(column.field)?Number(record?.[column.field as keyof typeof record]??0)>0:Number(extraMarks[column.field]??0)>0);
       const enteredCount=entered.filter(Boolean).length;if(enteredCount===columns.length&&columns.length>0)group.complete++;else if(enteredCount>0)group.partial++;else group.none++;
+      const hasRecordedScore=columns.some((column)=>column.quizAverage?Boolean(quiz&&(quiz.firstQuiz>0||quiz.secondQuiz>0)):column.field==='finalExam'&&extra.__finalExamAbsent===true?false:(MARK_FIELDS as readonly string[]).includes(column.field)?Number(record?.[column.field as keyof typeof record]??0)>0:Number(extraMarks[column.field]??0)>0);
       const latestEdit=record&&quiz?(record.updatedAt>quiz.updatedAt?record:quiz):record??quiz;
-      const row={ classId:schoolClass.id,className:schoolClass.name,subjectId:subject.id,subjectName:subject.name,studentId:student.id,studentName:student.name,q1:status(quiz?.firstQuiz,quiz?.firstQuizAbsent),q2:status(quiz?.secondQuiz,quiz?.secondQuizAbsent),final:status(record?.finalExam,extra.__finalExamAbsent===true),q1Score:quiz&&quiz.firstQuiz>0?quiz.firstQuiz:null,q2Score:quiz&&quiz.secondQuiz>0?quiz.secondQuiz:null,total:record&&enteredCount>0?record.totalMarks:null,teacherName:latestEdit?.updatedBy?.name??null,updatedAt:latestEdit?.updatedAt?.toISOString()??null } as const;
+      const row={ classId:schoolClass.id,className:schoolClass.name,subjectId:subject.id,subjectName:subject.name,studentId:student.id,studentName:student.name,q1:status(quiz?.firstQuiz,quiz?.firstQuizAbsent),q2:status(quiz?.secondQuiz,quiz?.secondQuizAbsent),final:status(record?.finalExam,extra.__finalExamAbsent===true),q1Score:quiz&&quiz.firstQuiz>0?quiz.firstQuiz:null,q2Score:quiz&&quiz.secondQuiz>0?quiz.secondQuiz:null,total:record&&hasRecordedScore?record.totalMarks:null,teacherName:latestEdit?.updatedBy?.name??null,updatedAt:latestEdit?.updatedAt?.toISOString()??null } as const;
       rows.push(row); group.students++;
       for (const assessment of ['q1','q2','final'] as const) group[assessment][row[assessment]]++;
-      if(record&&enteredCount>0){group.scoreSum+=record.totalMarks;group.scoreCount++;}
+      if(record&&hasRecordedScore){group.scoreSum+=record.totalMarks;group.scoreCount++;}
     }
     }
   }
