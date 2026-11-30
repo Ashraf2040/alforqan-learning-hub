@@ -14,7 +14,7 @@ export async function getSharedQuizTotal(subjectId: string, classId: string, aca
     prisma.managedQuizTotal.findUnique({ where: { classId_subjectId_academicYear_term: { classId, subjectId, academicYear, term } }, select: { total: true } }),
     prisma.managedQuizScheme.findUnique({ where: { subjectId }, select: { firstMax: true, secondMax: true } }),
   ]);
-  return specific?.total ?? (configured ? Math.max(configured.firstMax, configured.secondMax) : 10);
+  return specific?.total ?? (configured ? Math.max(configured.firstMax, configured.secondMax) : null);
 }
 
 /** Pick the single marks-table header that receives the normalized quiz average. */

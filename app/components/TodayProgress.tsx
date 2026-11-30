@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import TeacherAssignmentEditor, { type EditableTeacher } from '@/app/admin/people/TeacherAssignmentEditor';
 import { countLabel } from '@/lib/plural';
+import { announceSchoolDataUpdated } from '@/lib/client-data-events';
 
 type SchoolClass = { id: string; name: string };
 type Subject = { id: string; name: string };
@@ -77,6 +78,7 @@ export function TeacherTodayProgress() {
     try {
       if (editingId) await jsonRequest(`/api/lessons/${editingId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(details) });
       else await jsonRequest('/api/lessons', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...details, classIds, subjectId, date: formDate }) });
+      announceSchoolDataUpdated();
       setNotice(editingId ? t('updated') : classIds.length === 1 ? t('saved') : t('savedMultiple', { count: classIds.length }));
       setEditingId(''); setForm({ ...blankForm(), date: formDate, classIds: editingId ? classIds : [], subjectId });
       if (date !== formDate) setDate(formDate); else await reload(formDate);

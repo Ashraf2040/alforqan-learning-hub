@@ -43,16 +43,18 @@ export async function GET(request: NextRequest) {
   if (!access) return NextResponse.json({ error: 'Choose a class and subject assigned to this teacher.' }, { status: 403 });
   const [records, quizRecords, students, scheme, quizTotal] = await Promise.all([
     prisma.managedStudentMark.findMany({ where: { classId, subjectId, academicYear, term: semester }, include: { updatedBy: { select: { name: true } } } }),
-    prisma.managedQuizMark.findMany({ where: { classId, subjectId, academicYear, term: semester } }),
+    prisma.managedQuizMark.findMany({ where: { classId, subjectId, academicYear, term: semester }, include: { updatedBy: { select: { name: true } } } }),
     Promise.resolve(access.schoolClass.students),
     getEffectiveMarkScheme(subjectId, access.subject.name, access.schoolClass.gradeId, classId),
     getSharedQuizTotal(subjectId, classId, academicYear, semester),
   ]);
+  if (scheme.resolvedScope === 'defaults') return NextResponse.json({ error: 'Mark Setup is not configured for this class and subject.' }, { status: 400 });
+  if (quizTotal === null && scheme.columns.some((column) => column.quizAverage || column.field === 'workingQuiz')) return NextResponse.json({ error: 'Quiz total is not configured.' }, { status: 400 });
   const quizLimits = { firstMax: quizTotal ?? 0, secondMax: quizTotal ?? 0 };
   const columns = withQuizAverageColumn(scheme.columns, access.subject.name);
   const byStudent = new Map(records.map((record) => [record.studentId, record]));
   const quizByStudent = new Map(quizRecords.map((record) => [record.studentId, record]));
-  const latestEdit = records.reduce<typeof records[number] | null>((latest, record) => !latest || record.updatedAt > latest.updatedAt ? record : latest, null);
+  const latestEdit = [...records, ...quizRecords].reduce<(typeof records[number] | typeof quizRecords[number]) | null>((latest, record) => !latest || record.updatedAt > latest.updatedAt ? record : latest, null);
   return NextResponse.json({
     className: access.schoolClass.name,
     subjectName: access.subject.name,

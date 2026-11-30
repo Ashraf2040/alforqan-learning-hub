@@ -231,7 +231,7 @@ aside[aria-label="Workspace sections"]::-webkit-scrollbar-thumb:hover, aside[ari
 @page certificate { size: A4 landscape; margin: 4mm; }
 
 @media print {
-  @page student-report { size: A4 portrait; margin: 10mm; }
+  @page student-report { size: A4 portrait; margin: 10mm; @bottom-right { content: "Page " counter(page); font-size: 8pt; color: #666; } }
   #student-reports-print { background: #fff !important; }
   #student-reports-print .student-report-sheet { min-height: 0 !important; background: #fff !important; border-color: #e0e0e0 !important; padding: 4mm !important; }
   #student-reports-print .student-report-header { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }

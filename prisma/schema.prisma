@@ -14,6 +14,9 @@ model User {
   name                      String
   password                  String
   role                      String
+  createdAt                 DateTime                  @default(now())
+  lastLoginAt               DateTime?
+  isActive                  Boolean                   @default(true)
   email                     String?                   @unique
   arabicName                String?
   academicYear              String?
@@ -22,6 +25,8 @@ model User {
   classTeacherAssignments   ClassTeacher[]
   lessons                   Lesson[]
   quizMarksUpdates          ManagedQuizMark[]         @relation("ManagedQuizMarksUpdater")
+  firstQuizMarksUpdates     ManagedQuizMark[]         @relation("FirstQuizMarksUpdater")
+  secondQuizMarksUpdates    ManagedQuizMark[]         @relation("SecondQuizMarksUpdater")
   quizTotalsUpdates         ManagedQuizTotal[]
   managedMarkSchemeUpdates ManagedMarkScheme[]
   managedMarksUpdates       ManagedStudentMark[]      @relation("ManagedMarksUpdater")
@@ -212,6 +217,8 @@ model ManagedQuizMark {
   classId      String
   subjectId    String
   updatedById  String?
+  firstQuizUpdatedById String?
+  secondQuizUpdatedById String?
   academicYear String
   term         String
   firstQuiz    Int      @default(0)
@@ -223,6 +230,8 @@ model ManagedQuizMark {
   student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   subject      Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   updatedBy    User?    @relation("ManagedQuizMarksUpdater", fields: [updatedById], references: [id])
+  firstQuizUpdatedBy User? @relation("FirstQuizMarksUpdater", fields: [firstQuizUpdatedById], references: [id], onDelete: SetNull)
+  secondQuizUpdatedBy User? @relation("SecondQuizMarksUpdater", fields: [secondQuizUpdatedById], references: [id], onDelete: SetNull)
 
   @@unique([studentId, classId, subjectId, academicYear, term], map: "ManagedQuizMark_studentId_classId_subjectId_academicYear_term_k")
   @@index([classId, subjectId, academicYear, term])

@@ -15,6 +15,10 @@ export function Navbar() {
   const pathname = usePathname();
   const isLanding = pathname === '/';
   const [darkMode, setDarkMode] = useState(false);
+  async function handleSignOut() {
+    await signOut({ redirect: false });
+    window.location.assign(new URL('/login', window.location.origin).toString());
+  }
   useEffect(() => {
     const saved = window.localStorage.getItem('forqan-theme');
     const enabled = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -65,7 +69,7 @@ export function Navbar() {
             <div className="border-b border-slate-100 px-3 py-2"><p className="truncate text-sm font-semibold">{session.user?.name}</p><p className="mt-1 text-xs text-slate-500">{session.user?.role === 'CUSTOM_ADMIN' ? (rtl ? 'مدير بصلاحيات مخصصة' : 'Custom administrator') : session.user?.role}</p></div>
             {['ADMIN', 'CUSTOM_ADMIN'].includes(session.user?.role ?? '') && <Link href="/admin" className="mt-1 flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-slate-700 no-underline hover:bg-slate-50">{t('admin')}</Link>}
             {session.user?.role === 'TEACHER' && <Link href="/teacher" className="mt-1 flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-slate-700 no-underline hover:bg-slate-50">{t('teacher')}</Link>}
-            <button type="button" onClick={() => signOut({ callbackUrl: '/login' })} className="min-h-11 w-full rounded-lg px-3 py-2 text-start text-sm font-semibold text-red-700 hover:bg-red-50">{t('signOut')}</button>
+            <button type="button" onClick={() => void handleSignOut()} className="min-h-11 w-full rounded-lg px-3 py-2 text-start text-sm font-semibold text-red-700 hover:bg-red-50">{t('signOut')}</button>
           </div>
         </details>}
       </div>

@@ -11,7 +11,7 @@ export async function GET() {
   }
 
   const [teachers, students, classes, subjects, recentLessons] = await Promise.all([
-    prisma.user.count({ where: { role: 'TEACHER' } }),
+    prisma.user.count({ where: { role: 'TEACHER', isActive: true } }),
     prisma.student.count(),
     prisma.class.count(),
     prisma.subject.count(),

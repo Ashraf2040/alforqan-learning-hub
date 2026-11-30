@@ -10,6 +10,7 @@ import { ControlLoader } from '@/app/components/ControlLoader';
 import { useAdminFeature } from '@/app/admin/useAdminFeature';
 import { MarkDeadlineCountdown } from '@/app/student-marks/MarkDeadlineCountdown';
 import { quizCalculation } from '@/lib/quiz-math.mjs';
+import { announceSchoolDataUpdated } from '@/lib/client-data-events';
 
 type Item = { id: string; name: string };
 type Teacher = Item & { classes: Item[]; subjects: Item[] };
@@ -151,6 +152,7 @@ export default function QuizMarksManager({ mode }: Props) {
       const response = await fetch('/api/quiz-marks', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ teacherId, classId, subjectId, academicYear, semester, quizTotal, students: students.map(({ id, firstQuiz, secondQuiz, firstQuizAbsent, secondQuizAbsent }) => ({ studentId: id, firstQuiz: firstQuiz || null, secondQuiz: secondQuiz || null, firstQuizAbsent, secondQuizAbsent })) }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
+      announceSchoolDataUpdated();
       toast.success(rtl ? `تم حفظ درجات ${result.saved} طالباً.` : `Quiz marks saved for ${result.saved} students.`);
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save quiz marks.'); }
     finally { setSaving(false); }

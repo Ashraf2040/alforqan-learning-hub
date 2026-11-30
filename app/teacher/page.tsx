@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useLocale } from 'next-intl';
+import { subscribeSchoolDataUpdated } from '@/lib/client-data-events';
 
 type SectionKey = 'weeklyPlans' | 'todaysProgress' | 'studentMarks' | 'quizMarks' | 'studentReports';
 type SectionKeyFull = SectionKey | 'absentMarking' | 'statistics';
@@ -33,7 +34,7 @@ export default function TeacherHomePage() {
     }).catch((cause) => { console.error('[teacher-home] Could not load enabled teacher sections.', cause); if (active) setError(true); });
     return () => { active = false; };
   }, []);
-  useEffect(()=>{let active=true;const refresh=()=>void fetch('/api/teacher/dashboard',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{if(active&&x)setCounts(x)}).catch(()=>undefined);refresh();const timer=window.setInterval(refresh,15000);return()=>{active=false;window.clearInterval(timer)}},[]);
+  useEffect(()=>{let active=true;const refresh=()=>void fetch('/api/teacher/dashboard',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{if(active&&x)setCounts(x)}).catch(()=>undefined);refresh();const unsubscribe=subscribeSchoolDataUpdated(refresh);const timer=window.setInterval(refresh,15000);return()=>{active=false;unsubscribe();window.clearInterval(timer)}},[]);
 
   const available = sections ? (Object.keys(sectionDetails) as SectionKeyFull[]).filter((key) => sections[key]) : [];
   return <main dir={rtl ? 'rtl' : 'ltr'} className="mx-auto min-h-[calc(100vh-64px)] w-full max-w-[1200px] bg-white px-4 py-5 sm:px-6 sm:py-7 lg:px-8">

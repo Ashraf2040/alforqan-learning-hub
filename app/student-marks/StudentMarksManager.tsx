@@ -10,12 +10,13 @@ import { ControlLoader } from '@/app/components/ControlLoader';
 import { MarkDeadlineCountdown } from '@/app/student-marks/MarkDeadlineCountdown';
 import { SEMESTERS } from '@/lib/academic-periods';
 import { useAdminFeature } from '@/app/admin/useAdminFeature';
+import { announceSchoolDataUpdated } from '@/lib/client-data-events';
 
 type SchoolClass = { id: string; name: string };
 type Subject = { id: string; name: string };
 type Teacher = { id: string; name: string; classes: SchoolClass[]; subjects: Subject[] };
 type Student = { id: string; name: string; mark: Record<string, number>; quiz1Absent?: boolean; quiz2Absent?: boolean; incomplete?: boolean; finalExamAbsent?: boolean };
-type Summary = { className: string; subjects: { id: string; name: string; columns: MarkColumn[] }[]; students: { id: string; name: string; marks: Record<string, Record<string, number>>; gradedSubjectIds?: string[]; completedSubjectIds?: string[]; recordedColumns?: Record<string, string[]>; absentFinalExams?: Record<string, boolean> }[] };
+type Summary = { className: string; subjects: { id: string; name: string; columns: MarkColumn[] }[]; students: { id: string; name: string; marks: Record<string, Record<string, number>>; gradedSubjectIds?: string[]; completedSubjectIds?: string[]; recordedColumns?: Record<string, string[]>; absentQuizzes?: Record<string,{first:boolean;second:boolean}>; absentFinalExams?: Record<string, boolean> }[] };
 type Props = { mode: 'admin' | 'teacher'; initialView?: 'marks' | 'collective' };
 const years = ['2024-2025', '2025-2026', '2026-2027'];
 const semesters = SEMESTERS;
@@ -163,14 +164,14 @@ export default function StudentMarksManager({ mode, initialView = 'marks' }: Pro
     setMarks((current) => Object.fromEntries(Object.entries(current).map(([studentId, marksForStudent]) => [studentId, { ...marksForStudent, [field]: values[studentId] ?? 0 }])));
     setLastBulkUndo(null);
   }
-  function totalFor(studentId: string) { const student=students.find((item)=>item.id===studentId); if(student?.incomplete)return null; return columns.reduce((total, column) => total + (marks[studentId]?.[column.field] ?? 0), 0); }
-  const absentStudents = students.filter((student) => student.finalExamAbsent === true);
+  function totalFor(studentId: string) { const student=students.find((item)=>item.id===studentId); if(student?.finalExamAbsent || student?.quiz1Absent && student?.quiz2Absent)return null; return columns.reduce((total, column) => total + (marks[studentId]?.[column.field] ?? 0), 0); }
+  const absentStudents = students.filter((student) => student.finalExamAbsent === true || student.quiz1Absent === true || student.quiz2Absent === true);
   function printReport() {
     const hasAbsences = view === 'marks'
       ? absentStudents.length > 0
-      : Boolean(summary?.students.some((student) => Object.values(student.absentFinalExams ?? {}).some(Boolean)));
+      : Boolean(summary?.students.some((student) => Object.values(student.absentFinalExams ?? {}).some(Boolean) || Object.values(student.absentQuizzes ?? {}).some((quiz) => quiz.first || quiz.second)));
     if (hasAbsences) {
-      const absentCount = view === 'marks' ? absentStudents.length : summary?.students.reduce((count, student) => count + Object.values(student.absentFinalExams ?? {}).filter(Boolean).length, 0) ?? 0;
+      const absentCount = view === 'marks' ? absentStudents.length : summary?.students.reduce((count, student) => count + Object.values(student.absentFinalExams ?? {}).filter(Boolean).length + Object.values(student.absentQuizzes ?? {}).reduce((n,quiz)=>n+Number(quiz.first)+Number(quiz.second),0), 0) ?? 0;
       toast((toastItem: Toast) => <div className="flex items-center gap-3" dir={rtl ? 'rtl' : 'ltr'}>
         <span className="flex-1">{rtl ? `يوجد ${absentCount} طالب غائب. هل تريد الطباعة على أي حال؟` : `${absentCount} student${absentCount === 1 ? ' is' : 's are'} marked absent. Print anyway?`}</span>
         <button type="button" onClick={() => { toast.dismiss(toastItem.id); window.print(); }} className="shrink-0 rounded-lg bg-[#18181b] px-3 py-2 text-xs font-bold text-white">{rtl ? 'اطبع رغم ذلك' : 'Print anyway'}</button>
@@ -185,12 +186,19 @@ export default function StudentMarksManager({ mode, initialView = 'marks' }: Pro
     setStudents((current) => current.map((item) => item.id !== studentId ? item : { ...item, finalExamAbsent: !item.finalExamAbsent }));
   }
   async function save() {
+    if (!adminMode && tableLastEditedBy && tableLastEditedBy !== session?.user?.name) {
+      const message = rtl
+        ? `آخر تعديل على هذه الدرجات بواسطة ${tableLastEditedBy}. هل تريد حفظ تعديلاتك فوقها؟`
+        : `These shared marks were last edited by ${tableLastEditedBy}. Save your changes over that work?`;
+      if (!window.confirm(message)) return;
+    }
     setSaving(true);
     try {
       const response = await fetch('/api/student-marks', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ teacherId, classId, subjectId, academicYear, semester, students: students.map((student) => ({ studentId: student.id, finalExamAbsent: student.finalExamAbsent === true, values: Object.fromEntries(columns.map((column) => [column.field, column.readOnly ? null : (marks[student.id]?.[column.field] || null)])) })) }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       setLastBulkUndo(null);
+      announceSchoolDataUpdated();
       setTableLastEditedBy(session?.user?.name ?? null);
       setTableLastEditedAt(new Date().toISOString());
       toast.success(rtl ? `تم حفظ درجات ${data.saved} طالباً.` : `Marks saved for ${data.saved} students.`);

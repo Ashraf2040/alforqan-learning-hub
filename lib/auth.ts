@@ -22,11 +22,13 @@ export const authOptions: NextAuthOptions = {
       try {
         const user = await prisma.user.findUnique({ where: { username } });
         if (!user) { console.warn('[auth] Login rejected: account not found.'); return null; }
+        if (!user.isActive) { console.warn(`[auth] Login rejected: account ${user.id} is inactive.`); return null; }
         if (!['ADMIN', 'TEACHER', 'COORDINATOR', 'CUSTOM_ADMIN'].includes(user.role)) { console.warn(`[auth] Login rejected: account ${user.id} has inactive role ${user.role}.`); return null; }
         const valid = user.password.startsWith('$2')
           ? await (await import('bcryptjs')).compare(password, user.password)
           : password === user.password;
         if (!valid) { console.warn(`[auth] Login rejected: password mismatch for account ${user.id}.`); return null; }
+        await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
         console.info(`[auth] Login accepted: account ${user.id}, role ${user.role}.`);
         return { id: user.id, name: user.name, username: user.username, role: user.role };
       } catch (error) {

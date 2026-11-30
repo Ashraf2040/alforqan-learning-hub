@@ -13,7 +13,8 @@ export async function GET(request: NextRequest) {
   if (!classId || !date) {
     if (mode === 'all' && date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
       const start = new Date(`${date}T00:00:00.000Z`);
-      if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== date) return NextResponse.json({ error: 'Choose a valid date.' }, { status: 400 });
+      const calendarDate = new Date(`${date}T00:00:00Z`);
+      if (Number.isNaN(start.getTime()) || calendarDate.toISOString().slice(0, 10) !== date) return NextResponse.json({ error: 'Choose a valid date.' }, { status: 400 });
       const end = new Date(`${date}T23:59:59.999Z`);
       const dayIndex = start.getUTCDay();
       const schedules = await prisma.schedule.findMany({
@@ -68,7 +69,8 @@ export async function GET(request: NextRequest) {
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ error: 'Choose a valid date.' }, { status: 400 });
   const start = new Date(`${date}T00:00:00.000Z`);
-  if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== date) return NextResponse.json({ error: 'Choose a valid date.' }, { status: 400 });
+  const calendarDate = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || calendarDate.toISOString().slice(0, 10) !== date) return NextResponse.json({ error: 'Choose a valid date.' }, { status: 400 });
   const end = new Date(`${date}T23:59:59.999Z`);
   const daySchedule = await prisma.schedule.findFirst({ where: { classId, isActive: true }, include: { items: { where: { dayIndex: start.getUTCDay() }, select: { subjectId: true } } }, orderBy: { createdAt: 'desc' } });
   const schoolClass = await prisma.class.findUnique({

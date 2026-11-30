@@ -32,8 +32,18 @@ export async function GET(request: NextRequest) {
   const orderedReports = reports
     .map((report) => ({ ...report, subjectPosition: subjectPositions.get(report.subjectId) ?? Number.MAX_SAFE_INTEGER }))
     .sort((a, b) => a.student.name.localeCompare(b.student.name) || a.subjectPosition - b.subjectPosition || a.subject.name.localeCompare(b.subject.name));
+  const studentIds = [...new Set(orderedReports.map((report)=>report.studentId))];
+  const subjectIdsForMarks = [...new Set(orderedReports.map((report)=>report.subjectId))];
+  const [managedMarks, managedQuizzes] = await Promise.all([
+    studentIds.length ? prisma.managedStudentMark.findMany({ where: { studentId: { in: studentIds }, subjectId: { in: subjectIdsForMarks }, academicYear: request.nextUrl.searchParams.get('academicYear') ?? '', term: request.nextUrl.searchParams.get('semester') ?? '' }, select: { studentId: true, classId: true, subjectId: true, project: true, finalExam: true, workingQuiz: true, totalMarks: true, updatedAt: true } }) : [],
+    studentIds.length ? prisma.managedQuizMark.findMany({ where: { studentId: { in: studentIds }, subjectId: { in: subjectIdsForMarks }, academicYear: request.nextUrl.searchParams.get('academicYear') ?? '', term: request.nextUrl.searchParams.get('semester') ?? '' }, select: { studentId: true, classId: true, subjectId: true, firstQuiz: true, secondQuiz: true, firstQuizAbsent: true, secondQuizAbsent: true } }) : [],
+  ]);
+  const markKey=(studentId:string,classId:string,subjectId:string)=>`${studentId}:${classId}:${subjectId}`;
+  const markMap=new Map(managedMarks.map((mark)=>[markKey(mark.studentId,mark.classId,mark.subjectId),mark]));
+  const quizMap=new Map(managedQuizzes.map((quiz)=>[markKey(quiz.studentId,quiz.classId,quiz.subjectId),quiz]));
+  const reportsWithMarks=orderedReports.map((report)=>{const key=markKey(report.studentId,report.student.class.id,report.subjectId);const mark=markMap.get(key),quiz=quizMap.get(key);return {...report,scorecard:mark?{quiz:mark.workingQuiz,quiz1:quiz?.firstQuiz??null,quiz2:quiz?.secondQuiz??null,quiz1Absent:quiz?.firstQuizAbsent??false,quiz2Absent:quiz?.secondQuizAbsent??false,project:mark.project,finalExam:mark.finalExam,total:mark.totalMarks}:null};});
   const signatureOwner = teacherId ? await prisma.user.findUnique({ where: { id: teacherId }, select: { signature: true } }) : null;
-  return NextResponse.json({ reports: orderedReports, signature: signatureOwner?.signature ?? '' });
+  return NextResponse.json({ reports: reportsWithMarks, signature: signatureOwner?.signature ?? '' });
 }
 
 export async function POST(request: NextRequest) {
