@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { hasAdminFeature } from '@/lib/custom-admin';
+import { sortBySchoolName } from '@/lib/school-sort';
 
 type TeacherImportInput = { name?: unknown; username?: unknown; password?: unknown; email?: unknown; academicYear?: unknown; school?: unknown; classIds?: unknown; subjectIds?: unknown };
 type TeacherImportRow = { name: string; username: string; password: string; email: string; academicYear: string; school: string; classIds: string[]; subjectIds: string[] };
@@ -14,10 +15,10 @@ export async function GET() {
   if (!await isAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const [teachers, classes, subjects] = await Promise.all([
     prisma.user.findMany({ where: { role: 'TEACHER' }, orderBy: { name: 'asc' }, select: { id: true, name: true, username: true, email: true, arabicName: true, academicYear: true, school: true, classes: { select: { id: true, name: true } }, classTeacherAssignments: { select: { classId: true } }, subjects: { select: { id: true, name: true } }, subjectTeacherAssignments: { select: { subjectId: true } } } }),
-    prisma.class.findMany({ orderBy: { name: 'asc' }, include: { grade: { select: { id: true, name: true } } } }),
+    prisma.class.findMany({ include: { grade: { select: { id: true, name: true } } } }),
     prisma.subject.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
   ]);
-  return NextResponse.json({ teachers, classes, subjects });
+  return NextResponse.json({ teachers, classes: sortBySchoolName(classes), subjects: sortBySchoolName(subjects) });
 }
 
 export async function POST(request: NextRequest) {

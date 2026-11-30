@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 
-export const DEFAULT_TEACHER_SECTIONS = { weeklyPlans: true, todaysProgress: true, studentReports: true, studentMarks: true, quizMarks: true } as const;
+export const DEFAULT_TEACHER_SECTIONS = { weeklyPlans: true, todaysProgress: true, studentReports: true, studentMarks: true, quizMarks: true, absentMarking: true, statistics: true } as const;
 export type TeacherSectionKey = keyof typeof DEFAULT_TEACHER_SECTIONS;
 const SETTINGS_KEY = 'teacherSections';
 

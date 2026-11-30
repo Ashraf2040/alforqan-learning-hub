@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   const subjectId = request.nextUrl.searchParams.get('subjectId');
   if (subjectId) {
     const scheme = await prisma.managedQuizScheme.findUnique({ where: { subjectId }, select: { firstMax: true, secondMax: true } });
-    return NextResponse.json({ scheme });
+    return NextResponse.json({ scheme: scheme ? { ...scheme, sharedTotal: Math.max(scheme.firstMax, scheme.secondMax) } : null });
   }
   const [subjects, schemes, teachers] = await Promise.all([
     prisma.subject.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
@@ -25,8 +25,9 @@ export async function PUT(request: NextRequest) {
   if (!session?.user || !(await hasAdminFeature(session.user, 'quizMarks'))) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   try {
     const body = await request.json();
-    const subjectId = String(body.subjectId ?? ''), firstMax = body.firstMax, secondMax = body.secondMax;
-    if (!subjectId || !Number.isInteger(firstMax) || !Number.isInteger(secondMax) || firstMax < 1 || secondMax < 1 || firstMax > 10000 || secondMax > 10000) return NextResponse.json({ error: 'Enter a subject and valid maximum marks for both quizzes.' }, { status: 400 });
+    const subjectId = String(body.subjectId ?? ''), sharedTotal = body.sharedTotal;
+    if (!subjectId || !Number.isInteger(sharedTotal) || sharedTotal < 1 || sharedTotal > 10000) return NextResponse.json({ error: 'Enter a whole-number quiz total greater than 0.' }, { status: 400 });
+    const firstMax = Number(sharedTotal), secondMax = Number(sharedTotal);
     const saved = await prisma.managedQuizScheme.upsert({ where: { subjectId }, create: { subjectId, firstMax, secondMax }, update: { firstMax, secondMax } });
     return NextResponse.json({ scheme: saved });
   } catch { return NextResponse.json({ error: 'Could not save quiz limits.' }, { status: 500 }); }

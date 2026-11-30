@@ -1,18 +1,30 @@
-import { FlatCompat } from '@eslint/eslintrc';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import nextPlugin from '@next/eslint-plugin-next';
+import tsPlugin from '@typescript-eslint/eslint-plugin';
+import tsParser from '@typescript-eslint/parser';
+import reactPlugin from 'eslint-plugin-react';
+import reactHooksPlugin from 'eslint-plugin-react-hooks';
 
-const compat = new FlatCompat({ baseDirectory: path.dirname(fileURLToPath(import.meta.url)) });
-
-const config = [
-  ...compat.extends('next/core-web-vitals', 'next/typescript'),
+export default [
   {
+    files: ['**/*.{js,jsx,ts,tsx}'],
     ignores: ['.next/**', 'generated/**', 'node_modules/**', 'next-env.d.ts'],
-  },
-  {
-    files: ['prisma/**/*.cjs'],
-    rules: { '@typescript-eslint/no-require-imports': 'off' },
+    languageOptions: {
+      parser: tsParser,
+      parserOptions: { ecmaFeatures: { jsx: true }, sourceType: 'module' },
+    },
+    plugins: {
+      '@next/next': nextPlugin,
+      '@typescript-eslint': tsPlugin,
+      react: reactPlugin,
+      'react-hooks': reactHooksPlugin,
+    },
+    rules: {
+      ...nextPlugin.configs.recommended.rules,
+      ...nextPlugin.configs['core-web-vitals'].rules,
+      ...tsPlugin.configs.recommended.rules,
+      ...reactHooksPlugin.configs.recommended.rules,
+      '@typescript-eslint/no-require-imports': 'error',
+      'react/react-in-jsx-scope': 'off',
+    },
   },
 ];
-
-export default config;

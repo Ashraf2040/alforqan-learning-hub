@@ -7,8 +7,8 @@ import { toast } from 'react-hot-toast';
 import { useAdminFeature } from '@/app/admin/useAdminFeature';
 import MarkSubmissionPolicySettings from '@/app/admin/mark-submission-policy/MarkSubmissionPolicySettings';
 
-type Sections = { weeklyPlans: boolean; todaysProgress: boolean; studentReports: boolean; studentMarks: boolean; quizMarks: boolean };
-const defaults: Sections = { weeklyPlans: true, todaysProgress: true, studentReports: true, studentMarks: true, quizMarks: true };
+type Sections = { weeklyPlans: boolean; todaysProgress: boolean; studentReports: boolean; studentMarks: boolean; quizMarks: boolean; absentMarking: boolean; statistics: boolean };
+const defaults: Sections = { weeklyPlans: true, todaysProgress: true, studentReports: true, studentMarks: true, quizMarks: true, absentMarking: true, statistics: true };
 
 export default function TeacherSectionsPage() {
   useAdminFeature('teacherSections');
@@ -46,12 +46,16 @@ export default function TeacherSectionsPage() {
     { key: 'weeklyPlans', title: 'الخطط الأسبوعية', description: 'إظهار أو إخفاء قسم الخطط الأسبوعية للمعلمين.' },
     { key: 'todaysProgress', title: 'إنجاز اليوم', description: 'إظهار أو إخفاء قسم إنجاز اليوم للمعلمين.' },
     { key: 'studentReports', title: 'تقارير الطلاب', description: 'إظهار أو إخفاء تقارير الطلاب للمعلمين.' },
+    { key: 'absentMarking', title: 'تسجيل الغياب', description: 'السماح للمعلمين بتسجيل غياب الطلاب في التقييمات.' },
+    { key: 'statistics', title: 'الإحصائيات', description: 'عرض إحصائيات الفصول والدرجات والحضور للمعلم.' },
   ] : [
     { key: 'studentMarks', title: 'Students Marks', description: 'Show or hide the student marks section for teachers.' },
     { key: 'quizMarks', title: 'Quiz marks', description: 'Show or hide the two quiz marks section for teachers.' },
     { key: 'weeklyPlans', title: 'Weekly plans', description: 'Show or hide the weekly plans section for teachers.' },
     { key: 'todaysProgress', title: "Today's progress", description: "Show or hide the today's progress section for teachers." },
     { key: 'studentReports', title: 'Student reports', description: 'Show or hide student reports for teachers.' },
+    { key: 'absentMarking', title: 'Absent marking', description: 'Allow teachers to mark students absent for assessments.' },
+    { key: 'statistics', title: 'Statistics', description: 'Show class, marks, and attendance statistics to teachers.' },
   ];
   return <main dir={rtl ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-7">
     <a href="/admin" className="text-sm font-semibold text-blue-700 hover:text-blue-900">← {rtl ? 'لوحة الإدارة' : 'Admin dashboard'}</a>

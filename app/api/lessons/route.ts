@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   const lessons = await prisma.lesson.findMany({
     where: { teacherId: session.user.id, date: { gte: range.start, lte: range.end } },
     orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
-    include: { class: { select: { id: true, name: true } }, subject: { select: { id: true, name: true } } },
+    include: { class: { select: { id: true, name: true } }, subject: { select: { id: true, name: true } }, teacher: { select: { id: true, name: true, username: true } } },
   });
   return NextResponse.json(lessons);
 }
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       teacherId: session.user.id, classId, subjectId, date: range.start,
       unit: String(unit).trim(), pages: String(pages).trim(), lesson: String(lesson).trim(), objective: String(objective).trim(),
       homework: String(body.homework ?? '').trim() || null, comments: String(body.comments ?? '').trim() || null,
-    }, include: { class: { select: { id: true, name: true } }, subject: { select: { id: true, name: true } } } })));
+    }, include: { class: { select: { id: true, name: true } }, subject: { select: { id: true, name: true } }, teacher: { select: { id: true, name: true, username: true } } } })));
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     console.error('Daily lesson create failed', error);

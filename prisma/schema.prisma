@@ -22,6 +22,8 @@ model User {
   classTeacherAssignments   ClassTeacher[]
   lessons                   Lesson[]
   quizMarksUpdates          ManagedQuizMark[]         @relation("ManagedQuizMarksUpdater")
+  quizTotalsUpdates         ManagedQuizTotal[]
+  managedMarkSchemeUpdates ManagedMarkScheme[]
   managedMarksUpdates       ManagedStudentMark[]      @relation("ManagedMarksUpdater")
   schedulesCreated          Schedule[]                @relation("ScheduleCreator")
   scheduleItems             ScheduleItem[]
@@ -48,6 +50,7 @@ model Class {
   lessons                  Lesson[]
   managedMarkSchemes       ManagedMarkScheme[]
   quizMarks                ManagedQuizMark[]
+  quizTotals               ManagedQuizTotal[]
   managedMarks             ManagedStudentMark[]
   schedules                Schedule[]
   students                 Student[]
@@ -68,6 +71,7 @@ model Subject {
   managedMarkSchemes        ManagedMarkScheme[]
   quizMarks                 ManagedQuizMark[]
   quizMarkSchemes           ManagedQuizScheme?
+  quizTotals                ManagedQuizTotal[]
   managedMarks              ManagedStudentMark[]
   marks                     Mark[]
   scheduleItems             ScheduleItem[]
@@ -165,9 +169,11 @@ model ManagedMarkScheme {
   scopeKey  String   @unique
   gradeId   String?
   classId   String?
+  updatedById String?
   class     Class?   @relation(fields: [classId], references: [id], onDelete: Cascade)
   grade     Grade?   @relation(fields: [gradeId], references: [id], onDelete: Cascade)
   subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  updatedBy User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@index([subjectId])
   @@index([gradeId])
@@ -183,6 +189,23 @@ model ManagedQuizScheme {
   subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 }
 
+model ManagedQuizTotal {
+  id           String   @id @default(uuid())
+  classId      String
+  subjectId    String
+  academicYear String
+  term         String
+  total        Int
+  updatedById  String?
+  updatedAt    DateTime @updatedAt
+  class        Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject      Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  updatedBy    User?    @relation(fields: [updatedById], references: [id])
+
+  @@unique([classId, subjectId, academicYear, term])
+  @@index([subjectId, academicYear, term])
+}
+
 model ManagedQuizMark {
   id           String   @id @default(uuid())
   studentId    String
@@ -193,6 +216,8 @@ model ManagedQuizMark {
   term         String
   firstQuiz    Int      @default(0)
   secondQuiz   Int      @default(0)
+  firstQuizAbsent Boolean @default(false)
+  secondQuizAbsent Boolean @default(false)
   updatedAt    DateTime @updatedAt
   class        Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
   student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)

@@ -3,23 +3,24 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { hasAdminFeature, hasAnyAdminFeature } from '@/lib/custom-admin';
+import { compareSchoolNames, gradeNumberFromLabel, sortBySchoolName } from '@/lib/school-sort';
 
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user || !(await hasAnyAdminFeature(session.user, ['planner', 'people']))) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   const [grades, classes, subjects] = await Promise.all([
-    prisma.grade.findMany({ orderBy: { name: 'asc' }, include: { classes: { select: { id: true, name: true }, orderBy: { name: 'asc' } }, subjects: { orderBy: { position: 'asc' }, include: { subject: { select: { id: true, name: true } } } } } }),
-    prisma.class.findMany({ orderBy: { name: 'asc' }, include: { grade: { select: { id: true, name: true } } } }),
+    prisma.grade.findMany({ include: { classes: { select: { id: true, name: true } }, subjects: { orderBy: { position: 'asc' }, include: { subject: { select: { id: true, name: true } } } } } }),
+    prisma.class.findMany({ include: { grade: { select: { id: true, name: true } } } }),
     prisma.subject.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
   ]);
   // Older class records may not have a persisted gradeId yet. Infer a grade
   // from a leading grade number (for example, 6A -> grade 6) until the admin
   // explicitly assigns the class in Manage Grades.
-  const effectiveClasses = classes.map((schoolClass) => {
+  const effectiveClasses = sortBySchoolName(classes.map((schoolClass) => {
     const explicitGrade = grades.find((grade) => grade.id === schoolClass.gradeId);
-    const leadingNumber = schoolClass.name.match(/^\s*(\d+)/)?.[1];
-    const inferredGrade = leadingNumber
-      ? grades.find((grade) => grade.name.match(/\d+/)?.[0] === leadingNumber)
+    const classGradeNumber = gradeNumberFromLabel(schoolClass.name);
+    const inferredGrade = classGradeNumber !== null
+      ? grades.find((grade) => gradeNumberFromLabel(grade.name) === classGradeNumber)
       : undefined;
     const grade = explicitGrade ?? inferredGrade;
     return {
@@ -27,8 +28,8 @@ export async function GET() {
       gradeId: schoolClass.gradeId ?? grade?.id ?? null,
       grade: schoolClass.grade ?? (grade ? { id: grade.id, name: grade.name } : null),
     };
-  });
-  const effectiveGrades = grades.map((grade) => ({
+  }));
+  const effectiveGrades = [...grades].sort((a, b) => compareSchoolNames(a.name, b.name)).map((grade) => ({
     ...grade,
     classes: effectiveClasses
       .filter((schoolClass) => schoolClass.gradeId === grade.id)

@@ -66,7 +66,7 @@ export async function PUT(request: NextRequest) {
       seen.add(field);
     }
     const scopeKey = markSchemeScopeKey({ subjectId, gradeId: scope.gradeId, classId: classId || null });
-    const saved = await prisma.managedMarkScheme.upsert({ where: { scopeKey }, create: { scopeKey, subjectId, gradeId: scope.gradeId, classId: classId || null, columns: JSON.stringify(columns) }, update: { columns: JSON.stringify(columns) } });
+    const saved = await prisma.managedMarkScheme.upsert({ where: { scopeKey }, create: { scopeKey, subjectId, gradeId: scope.gradeId, classId: classId || null, columns: JSON.stringify(columns), updatedById: session.user.id }, update: { columns: JSON.stringify(columns), updatedById: session.user.id } });
     return NextResponse.json({ scopeKey: saved.scopeKey, columns, overridden: true });
   } catch (error) {
     console.error('Managed mark scheme could not be saved', error);

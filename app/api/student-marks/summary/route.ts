@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { emptyMarkValues, MARK_FIELDS, type MarkColumn } from '@/lib/student-marks';
 import { getEffectiveMarkScheme, resolveClassGradeId } from '@/lib/managed-mark-schemes';
-import { getQuizLimits, injectQuizAverage, withQuizAverageColumn } from '@/lib/managed-quiz-marks';
+import { getSharedQuizTotal, injectQuizAverage, withQuizAverageColumn } from '@/lib/managed-quiz-marks';
 import { isSemester } from '@/lib/academic-periods';
 import { hasAnyAdminFeature } from '@/lib/custom-admin';
 
@@ -103,14 +103,14 @@ export async function GET(request: NextRequest) {
   ] : [Promise.resolve([]), Promise.resolve([])]);
   const byKey = new Map(records.map((record) => [`${record.studentId}:${record.subjectId}`, record]));
   const quizByKey = new Map(quizRecords.map((record) => [`${record.studentId}:${record.subjectId}`, record]));
-  const quizLimitsBySubject = new Map(await Promise.all([...subjectMap.keys()].map(async (id) => [id, await getQuizLimits(id)] as const)));
+  const quizLimitsBySubject = new Map(await Promise.all([...subjectMap.keys()].map(async (id) => { const total = await getSharedQuizTotal(id, classId, academicYear, semester); return [id, { firstMax: total ?? 0, secondMax: total ?? 0 }] as const; })));
   const hasRecordedColumn = (studentId: string, subjectId: string, column: MarkColumn) => {
     const key = `${studentId}:${subjectId}`;
     const record = byKey.get(key);
     const quiz = quizByKey.get(key);
     let extra: Record<string, unknown> = {};
     try { extra = record ? JSON.parse(record.extraMarks) as Record<string, unknown> : {}; } catch { extra = {}; }
-    if (column.quizAverage) return Boolean(quiz && (quiz.firstQuiz > 0 || quiz.secondQuiz > 0));
+    if (column.quizAverage) return Boolean(quiz && (quiz.firstQuiz > 0 || quiz.secondQuiz > 0 || quiz.firstQuizAbsent || quiz.secondQuizAbsent));
     if (column.field === 'finalExam' && extra.__finalExamAbsent === true) return true;
     const value = (MARK_FIELDS as readonly string[]).includes(column.field)
       ? Number((record as unknown as Record<string, unknown> | undefined)?.[column.field] ?? 0)
@@ -119,7 +119,7 @@ export async function GET(request: NextRequest) {
   };
   const students = await Promise.all(schoolClass.students.map(async (student) => ({ ...student,
     gradedSubjectIds: [...subjectMap.entries()].filter(([id, subject]) => subject.columns.some((column) => hasRecordedColumn(student.id, id, column))).map(([id]) => id),
-    completedSubjectIds: [...subjectMap.entries()].filter(([id, subject]) => subject.columns.length > 0 && subject.columns.every((column) => hasRecordedColumn(student.id, id, column))).map(([id]) => id),
+    completedSubjectIds: [...subjectMap.entries()].filter(([id, subject]) => { const quiz=quizByKey.get(`${student.id}:${id}`),record=byKey.get(`${student.id}:${id}`);let extra:Record<string,unknown>={};try{extra=record?JSON.parse(record.extraMarks):{}}catch{}return subject.columns.length>0&&subject.columns.every((column)=>hasRecordedColumn(student.id,id,column))&&!(quiz?.firstQuizAbsent&&quiz?.secondQuizAbsent)&&extra.__finalExamAbsent!==true; }).map(([id]) => id),
     recordedColumns: Object.fromEntries([...subjectMap.entries()].map(([id, subject]) => [id, subject.columns.filter((column) => hasRecordedColumn(student.id, id, column)).map(({ field }) => field)])),
     marks: Object.fromEntries(await Promise.all([...subjectMap.keys()].map(async (id) => {
     const record = byKey.get(`${student.id}:${id}`);
@@ -128,9 +128,9 @@ export async function GET(request: NextRequest) {
     try { extra = record ? JSON.parse(record.extraMarks) as Record<string, unknown> : {}; } catch { extra = {}; }
     const subject = subjectMap.get(id)!;
     const limits = quizLimitsBySubject.get(id)!;
-    const mark = injectQuizAverage({ ...emptyMarkValues(), ...(record ?? {}), ...extra, totalMarks: record?.totalMarks ?? 0 }, subject.columns, limits, quiz?.firstQuiz ?? 0, quiz?.secondQuiz ?? 0);
+    const mark = injectQuizAverage({ ...emptyMarkValues(), ...(record ?? {}), ...extra, totalMarks: record?.totalMarks ?? 0 }, subject.columns, limits, quiz?.firstQuiz ?? 0, quiz?.secondQuiz ?? 0, { first: quiz?.firstQuizAbsent, second: quiz?.secondQuizAbsent });
     return [id, mark];
-  }))), absentFinalExams: Object.fromEntries(subjectMap.keys().map((id) => {
+  }))), absentQuizzes: Object.fromEntries(subjectMap.keys().map((id)=>{const quiz=quizByKey.get(`${student.id}:${id}`);return [id,{first:quiz?.firstQuizAbsent===true,second:quiz?.secondQuizAbsent===true}]})), absentFinalExams: Object.fromEntries(subjectMap.keys().map((id) => {
     const record = byKey.get(`${student.id}:${id}`);
     let extra: Record<string, unknown> = {};
     try { extra = record ? JSON.parse(record.extraMarks) as Record<string, unknown> : {}; } catch { extra = {}; }

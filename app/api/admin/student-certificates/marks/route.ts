@@ -5,7 +5,7 @@ import { hasAdminFeature } from '@/lib/custom-admin';
 import { prisma } from '@/lib/prisma';
 import { emptyMarkValues, MARK_FIELDS, type MarkField } from '@/lib/student-marks';
 import { getEffectiveMarkScheme, resolveClassGradeId } from '@/lib/managed-mark-schemes';
-import { calculateQuizAverage, getQuizLimits, withQuizAverageColumn } from '@/lib/managed-quiz-marks';
+import { calculateQuizAverage, getSharedQuizTotal, withQuizAverageColumn } from '@/lib/managed-quiz-marks';
 import { isSemester } from '@/lib/academic-periods';
 
 
@@ -28,7 +28,8 @@ export async function PATCH(request: NextRequest) {
     ]);
     if (!schoolClass || !subject || !student) return NextResponse.json({ error: 'The selected class, subject, or student could not be found.' }, { status: 404 });
     const gradeId = await resolveClassGradeId(schoolClass.name, schoolClass.gradeId);
-    const [scheme, quizLimits] = await Promise.all([getEffectiveMarkScheme(subject.id, subject.name, gradeId, classId), getQuizLimits(subject.id)]);
+    const [scheme, quizTotal] = await Promise.all([getEffectiveMarkScheme(subject.id, subject.name, gradeId, classId), getSharedQuizTotal(subject.id, classId, academicYear, semester)]);
+    const quizLimits = { firstMax: quizTotal ?? 0, secondMax: quizTotal ?? 0 };
     const columns = withQuizAverageColumn(scheme.columns, subject.name);
     const column = columns.find((item) => item.field === field);
     if (!column || column.readOnly || score < 1 || score > column.max) return NextResponse.json({ error: `Enter a mark from 1 to ${column?.max ?? 0}; quiz average is calculated automatically.` }, { status: 400 });
@@ -44,7 +45,7 @@ export async function PATCH(request: NextRequest) {
       extra[field] = score;
     }
     const totalMarks = columns.reduce((sum, item) => sum + (item.quizAverage
-      ? calculateQuizAverage(quiz?.firstQuiz ?? 0, quiz?.secondQuiz ?? 0, quizLimits, item.max)
+      ? calculateQuizAverage(quiz?.firstQuiz ?? 0, quiz?.secondQuiz ?? 0, quizLimits, item.max, { first: quiz?.firstQuizAbsent, second: quiz?.secondQuizAbsent })
       : ((MARK_FIELDS as readonly string[]).includes(item.field) ? values[item.field as MarkField] : Number(extra[item.field] ?? 0))), 0);
     const markUpdate: Record<string, unknown> = { totalMarks };
     const markCreate: Record<string, unknown> = { ...key, ...emptyMarkValues(), extraMarks: '{}', totalMarks };

@@ -3,12 +3,13 @@ import { NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { hasAdminFeature } from '@/lib/custom-admin';
+import { sortBySchoolName } from '@/lib/school-sort';
 
 function normalize(user: { id: string; name: string; arabicName: string | null; classes: { id: string; name: string }[]; classTeacherAssignments: { class: { id: string; name: string } }[]; subjects: { id: string; name: string }[]; subjectTeacherAssignments: { subject: { id: string; name: string } }[] }) {
   return {
     id: user.id, name: user.name, arabicName: user.arabicName,
-    classes: [...new Map([...user.classes, ...user.classTeacherAssignments.map(({ class: item }) => item)].map((item) => [item.id, item])).values()].sort((a, b) => a.name.localeCompare(b.name)),
-    subjects: [...new Map([...user.subjects, ...user.subjectTeacherAssignments.map(({ subject }) => subject)].map((item) => [item.id, item])).values()].sort((a, b) => a.name.localeCompare(b.name)),
+    classes: sortBySchoolName([...new Map([...user.classes, ...user.classTeacherAssignments.map(({ class: item }) => item)].map((item) => [item.id, item])).values()]),
+    subjects: sortBySchoolName([...new Map([...user.subjects, ...user.subjectTeacherAssignments.map(({ subject }) => subject)].map((item) => [item.id, item])).values()]),
   };
 }
 

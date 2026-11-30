@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { isTeacherSectionEnabled } from '@/lib/teacher-sections';
+import { sortBySchoolName } from '@/lib/school-sort';
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
     classes: { orderBy: { name: 'asc' } }, classTeacherAssignments: { include: { class: true } },
     subjects: { orderBy: { name: 'asc' } }, subjectTeacherAssignments: { include: { subject: true } },
   } });
-  const classes = [...new Map([...(user?.classes ?? []), ...(user?.classTeacherAssignments ?? []).map((item) => item.class)].map((item) => [item.id, item])).values()].sort((a, b) => a.name.localeCompare(b.name));
-  const subjects = [...new Map([...(user?.subjects ?? []), ...(user?.subjectTeacherAssignments ?? []).map((item) => item.subject)].map((item) => [item.id, item])).values()].sort((a, b) => a.name.localeCompare(b.name));
+  const classes = sortBySchoolName([...new Map([...(user?.classes ?? []), ...(user?.classTeacherAssignments ?? []).map((item) => item.class)].map((item) => [item.id, item])).values()]);
+  const subjects = sortBySchoolName([...new Map([...(user?.subjects ?? []), ...(user?.subjectTeacherAssignments ?? []).map((item) => item.subject)].map((item) => [item.id, item])).values()]);
   return NextResponse.json({ classes, subjects });
 }

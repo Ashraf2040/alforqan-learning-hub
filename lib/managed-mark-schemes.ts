@@ -30,15 +30,15 @@ export async function getEffectiveMarkScheme(subjectId: string, subjectName: str
   if (gradeId) scopes.push({ scope: 'grade', key: markSchemeScopeKey({ subjectId, gradeId }) });
   scopes.push({ scope: 'global', key: markSchemeScopeKey({ subjectId }) });
   for (const item of scopes) {
-    const saved = await prisma.managedMarkScheme.findUnique({ where: { scopeKey: item.key }, select: { columns: true } });
-    if (saved) return { columns: parseColumns(saved.columns, subjectName), resolvedScope: item.scope };
+    const saved = await prisma.managedMarkScheme.findUnique({ where: { scopeKey: item.key }, select: { columns: true, updatedAt: true, updatedBy: { select: { name: true } } } });
+    if (saved) return { columns: parseColumns(saved.columns, subjectName), resolvedScope: item.scope, updatedAt: saved.updatedAt, updatedBy: saved.updatedBy?.name ?? null };
   }
-  return { columns: defaultMarkColumns(subjectName), resolvedScope: 'defaults' as const };
+  return { columns: defaultMarkColumns(subjectName), resolvedScope: 'defaults' as const, updatedAt: null, updatedBy: null };
 }
 
 export async function getMarkSchemeAtScope(scope: SchemeScope, subjectName: string) {
   const scopeKey = markSchemeScopeKey(scope);
-  const exact = await prisma.managedMarkScheme.findUnique({ where: { scopeKey }, select: { columns: true } });
+  const exact = await prisma.managedMarkScheme.findUnique({ where: { scopeKey }, select: { columns: true, updatedAt: true, updatedBy: { select: { name: true } } } });
   const effective = await getEffectiveMarkScheme(scope.subjectId, subjectName, scope.gradeId, scope.classId);
-  return { scopeKey, columns: parseColumns(exact?.columns ?? JSON.stringify(effective.columns), subjectName), overridden: Boolean(exact), resolvedScope: exact ? (scope.classId ? 'class' : scope.gradeId ? 'grade' : 'global') : effective.resolvedScope };
+  return { scopeKey, columns: parseColumns(exact?.columns ?? JSON.stringify(effective.columns), subjectName), overridden: Boolean(exact), resolvedScope: exact ? (scope.classId ? 'class' : scope.gradeId ? 'grade' : 'global') : effective.resolvedScope, updatedAt: exact?.updatedAt ?? effective.updatedAt, updatedBy: exact?.updatedBy?.name ?? effective.updatedBy };
 }

@@ -26,6 +26,8 @@ const descriptions: Record<AdminFeature, { en: string; ar: string }> = {
 };
 
 type Card = { key: AdminFeature | 'customAdmins' | 'teacherSubmission'; href: string; title: string; text: string };
+type DashboardStats = { teachers: number; students: number; classes: number; subjects: number; recentLessons: { id: string; createdAt: string; teacher: { name: string }; class: { name: string }; subject: { name: string } }[] };
+type MarkSubmissionSummary = { rows: { marks: { complete: boolean } }[] };
 
 const cardPaint: Record<Card['key'], { gradient: string; accent: string }> = {
   planner: { gradient: 'from-amber-50 via-orange-50/70 to-white', accent: 'text-amber-800' },
@@ -47,6 +49,8 @@ export default function CustomAdminHomePage() {
   const { data: session } = useSession();
   const [features, setFeatures] = useState<AdminFeature[] | null>(null);
   const [error, setError] = useState(false);
+  const [dashboard, setDashboard] = useState<DashboardStats | null>(null);
+  const [markSubmission, setMarkSubmission] = useState<{ completed: number; total: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -57,6 +61,19 @@ export default function CustomAdminHomePage() {
     }).catch((cause) => { console.error('[custom-admin-home] Could not load assigned sections.', cause); if (active) setError(true); });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    if (!session?.user || !['ADMIN', 'CUSTOM_ADMIN'].includes(session.user.role ?? '')) return;
+    let active = true;
+    void Promise.all([
+      fetch('/api/admin/dashboard', { cache: 'no-store' }).then(async (response) => response.ok ? await response.json() as DashboardStats : null),
+      fetch('/api/admin/teacher-submissions?academicYear=2026-2027&semester=1st%20Semester', { cache: 'no-store' }).then(async (response) => response.ok ? await response.json() as MarkSubmissionSummary : null),
+    ]).then(([stats, submission]) => {
+      if (!active) return;
+      if (stats) setDashboard(stats);
+      if (submission && Array.isArray(submission.rows)) setMarkSubmission({ total: submission.rows.length, completed: submission.rows.filter((row) => row.marks.complete).length });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [session?.user]);
 
   const cards: Card[] = (features ?? []).map((feature) => ({
     key: feature,
@@ -104,6 +121,16 @@ export default function CustomAdminHomePage() {
       </section>
 
       {/* Sections */}
+      {dashboard && <section aria-label={rtl ? 'ملخص المدرسة' : 'School summary'} className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {([
+          [rtl ? 'المعلمون' : 'Teachers', dashboard.teachers],
+          [rtl ? 'الطلاب' : 'Students', dashboard.students],
+          [rtl ? 'الفصول' : 'Classes', dashboard.classes],
+          [rtl ? 'المواد' : 'Subjects', dashboard.subjects],
+        ] as const).map(([label, value]) => <article key={label} className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-1 text-2xl font-black tracking-tight text-slate-900">{value}</p></article>)}
+      </section>}
+      {markSubmission && <section className="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3" aria-label={rtl ? 'متابعة تسليم الدرجات' : 'Marks submission progress'}><div><h2 className="text-sm font-bold text-slate-900">{rtl ? 'تسليم درجات الطلاب · الفصل الدراسي الأول' : 'Student marks submission · 1st semester'}</h2><p className="mt-1 text-sm text-slate-600">{rtl ? 'المكتمل' : 'Completed'} <strong className="text-slate-900">{markSubmission.completed} / {markSubmission.total}</strong> {rtl ? 'فصل ومادة' : 'class and subject assignments'}</p></div><Link href="/admin/teacher-submissions" className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 no-underline hover:bg-amber-100">{rtl ? 'متابعة التسليم' : 'Track submissions'}</Link></section>}
+
       <h2 className="mb-4 mt-6 text-lg font-bold tracking-tight text-slate-900 sm:mt-8 sm:text-xl">{rtl ? 'ابدأ من هنا' : 'Get started'}</h2>
 
       {error ? (
@@ -136,6 +163,7 @@ export default function CustomAdminHomePage() {
           ))}
         </div>
       )}
+      {dashboard && dashboard.recentLessons.length > 0 && <section className="mt-7 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="text-sm font-bold text-slate-900">{rtl ? 'آخر الدروس المسجلة' : 'Recent recorded lessons'}</h2><ul className="mt-3 divide-y divide-slate-100">{dashboard.recentLessons.map((lesson) => <li key={lesson.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span className="font-medium text-slate-800">{lesson.subject.name} · {lesson.class.name} <span className="font-normal text-slate-500">— {lesson.teacher.name}</span></span><time className="text-xs text-slate-500">{new Intl.DateTimeFormat(rtl ? 'ar' : 'en-GB', { dateStyle: 'medium', timeZone: 'Asia/Riyadh' }).format(new Date(lesson.createdAt))}</time></li>)}</ul></section>}
     </main>
   );
 }

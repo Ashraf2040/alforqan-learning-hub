@@ -22,7 +22,7 @@ export function emptyMarkValues(): MarkValues {
 
 export function defaultMarkColumns(subjectName: string): MarkColumn[] {
   const labels: Record<MarkField, [string, string]> = {
-    participation: ['Participation', 'المشاركة'], behavior: ['Homework', 'الواجب'], workingQuiz: ['Quiz', 'الاختبار القصير'], project: ['Project', 'المشروع'], finalExam: ['Exam', 'الاختبار النهائي'], classActivities: ['Class activities', 'أنشطة الصف'], homework: ['Homework mark', 'درجة الواجب'], memorizing: ['Memorizing', 'الحفظ'], oralTest: ['Oral test', 'الاختبار الشفهي'], reading: ['Reading', 'القراءة'],
+    participation: ['Participation', 'المشاركة'], behavior: ['Homework', 'الواجب'], workingQuiz: ['Quiz', 'الاختبار القصير'], project: ['Project', 'المشروع'], finalExam: ['Final Exam', 'الاختبار النهائي'], classActivities: ['Class activities', 'أنشطة الصف'], homework: ['Homework mark', 'درجة الواجب'], memorizing: ['Memorizing', 'الحفظ'], oralTest: ['Oral test', 'الاختبار الشفهي'], reading: ['Reading', 'القراءة'],
   };
   const maxima = maximaForSubject(subjectName);
   return fieldsForSubject(subjectName).map((field) => { const max = maxima[field] ?? 0; return { field, label: labels[field][0], labelAr: labels[field][1], min: Math.floor(max * 0.66), max }; });

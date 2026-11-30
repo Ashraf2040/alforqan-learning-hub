@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { emptyMarkValues, MARK_FIELDS, type MarkColumn, type MarkField } from '@/lib/student-marks';
 import { getEffectiveMarkScheme, resolveClassGradeId } from '@/lib/managed-mark-schemes';
-import { calculateQuizAverage, getQuizLimits, injectQuizAverage, isQuizField, withQuizAverageColumn } from '@/lib/managed-quiz-marks';
+import { calculateQuizAverage, getSharedQuizTotal, injectQuizAverage, isQuizField, withQuizAverageColumn } from '@/lib/managed-quiz-marks';
 import { isSemester } from '@/lib/academic-periods';
 import { canTeacherEditMarks } from '@/lib/mark-submission-policy';
 import { hasAdminFeature } from '@/lib/custom-admin';
@@ -41,13 +41,14 @@ export async function GET(request: NextRequest) {
   if (!teacherId || !classId || !subjectId || !academicYear || !isSemester(semester)) return NextResponse.json({ error: 'Choose the teacher, class, subject, academic year, and semester.' }, { status: 400 });
   const access = await resolveAccess(session.user.role, session.user.id, teacherId, classId, subjectId);
   if (!access) return NextResponse.json({ error: 'Choose a class and subject assigned to this teacher.' }, { status: 403 });
-  const [records, quizRecords, students, scheme, quizLimits] = await Promise.all([
+  const [records, quizRecords, students, scheme, quizTotal] = await Promise.all([
     prisma.managedStudentMark.findMany({ where: { classId, subjectId, academicYear, term: semester }, include: { updatedBy: { select: { name: true } } } }),
     prisma.managedQuizMark.findMany({ where: { classId, subjectId, academicYear, term: semester } }),
     Promise.resolve(access.schoolClass.students),
     getEffectiveMarkScheme(subjectId, access.subject.name, access.schoolClass.gradeId, classId),
-    getQuizLimits(subjectId),
+    getSharedQuizTotal(subjectId, classId, academicYear, semester),
   ]);
+  const quizLimits = { firstMax: quizTotal ?? 0, secondMax: quizTotal ?? 0 };
   const columns = withQuizAverageColumn(scheme.columns, access.subject.name);
   const byStudent = new Map(records.map((record) => [record.studentId, record]));
   const quizByStudent = new Map(quizRecords.map((record) => [record.studentId, record]));
@@ -56,7 +57,11 @@ export async function GET(request: NextRequest) {
     className: access.schoolClass.name,
     subjectName: access.subject.name,
     columns,
+    quizTotal,
     resolvedScope: scheme.resolvedScope,
+    schemeUpdatedAt: scheme.updatedAt,
+    schemeUpdatedBy: scheme.updatedBy,
+    quizWeight: columns.find((column) => column.quizAverage)?.max ?? null,
     lastEditedBy: latestEdit?.updatedBy?.name ?? null,
     lastEditedAt: latestEdit?.updatedAt ?? null,
     students: students.map((student) => {
@@ -64,8 +69,9 @@ export async function GET(request: NextRequest) {
       const quiz = quizByStudent.get(student.id);
       let extra: Record<string, unknown> = {};
       try { extra = record ? JSON.parse(record.extraMarks) as Record<string, unknown> : {}; } catch { extra = {}; }
-      const mark = injectQuizAverage({ ...emptyMarkValues(), ...(record ?? {}), ...extra, totalMarks: record?.totalMarks ?? 0 }, columns, quizLimits, quiz?.firstQuiz ?? 0, quiz?.secondQuiz ?? 0);
-      return { id: student.id, name: student.name, finalExamAbsent: extra.__finalExamAbsent === true, mark };
+      const mark = injectQuizAverage({ ...emptyMarkValues(), ...(record ?? {}), ...extra, totalMarks: record?.totalMarks ?? 0 }, columns, quizLimits, quiz?.firstQuiz ?? 0, quiz?.secondQuiz ?? 0, { first: quiz?.firstQuizAbsent, second: quiz?.secondQuizAbsent });
+      const incomplete = extra.__finalExamAbsent === true || Boolean(quiz?.firstQuizAbsent && quiz?.secondQuizAbsent);
+      return { id: student.id, name: student.name, quiz1Absent: quiz?.firstQuizAbsent ?? false, quiz2Absent: quiz?.secondQuizAbsent ?? false, finalExamAbsent: extra.__finalExamAbsent === true, incomplete, mark };
     }),
   });
 }
@@ -110,14 +116,15 @@ export async function PUT(request: NextRequest) {
       if (typeof raw.finalExamAbsent === 'boolean') extraValues.__finalExamAbsent = raw.finalExamAbsent;
       return { studentId: raw.studentId, values, extraValues, totalMarks: 0 };
     });
-    const [quizRecords, quizLimits] = await Promise.all([
+    const [quizRecords, quizTotal] = await Promise.all([
       prisma.managedQuizMark.findMany({ where: { studentId: { in: submittedStudentIds }, classId, subjectId, academicYear, term: semester } }),
-      getQuizLimits(subjectId),
+      getSharedQuizTotal(subjectId, classId, academicYear, semester),
     ]);
+    const quizLimits = { firstMax: quizTotal ?? 0, secondMax: quizTotal ?? 0 };
     const quizByStudent = new Map(quizRecords.map((record) => [record.studentId, record]));
     for (const write of writes) {
       write.totalMarks = columns.reduce((total, column) => total + (column.quizAverage
-        ? calculateQuizAverage(quizByStudent.get(write.studentId)?.firstQuiz ?? 0, quizByStudent.get(write.studentId)?.secondQuiz ?? 0, quizLimits, column.max)
+        ? calculateQuizAverage(quizByStudent.get(write.studentId)?.firstQuiz ?? 0, quizByStudent.get(write.studentId)?.secondQuiz ?? 0, quizLimits, column.max, { first: quizByStudent.get(write.studentId)?.firstQuizAbsent, second: quizByStudent.get(write.studentId)?.secondQuizAbsent })
         : ((MARK_FIELDS as readonly string[]).includes(column.field) ? write.values[column.field as MarkField] : Number(write.extraValues[column.field] ?? 0))), 0);
     }
     await prisma.$transaction(writes.map(({ studentId, values, extraValues, totalMarks }) => prisma.managedStudentMark.upsert({

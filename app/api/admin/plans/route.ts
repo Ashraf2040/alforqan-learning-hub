@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { hasAdminFeature } from '@/lib/custom-admin';
+import { gradeNumberFromLabel } from '@/lib/school-sort';
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -33,8 +34,8 @@ export async function GET(request: NextRequest) {
     const matchingTeacherSubmissions = teacherSubmissions.filter((submission) => normalizeWeek(submission.week) === selectedWeek);
     const gradeForClass = (schoolClass: { id: string; name: string; gradeId: string | null }) => {
       if (schoolClass.gradeId) return schoolClass.gradeId;
-      const number = schoolClass.name.match(/(\d+)/)?.[1];
-      return number ? grades.find((grade) => grade.name.match(/\d+/)?.[0] === number)?.id : undefined;
+      const number = gradeNumberFromLabel(schoolClass.name);
+      return number !== null ? grades.find((grade) => gradeNumberFromLabel(grade.name) === number)?.id : undefined;
     };
     type Draft = { gradeId: string; week: string; semester: string | null; fromDate: Date; toDate: Date; dictation: string | null; notes: string | null; items: Map<string, { subjectId: string; subject: { id: string; name: string }; classwork: string[]; homework: string[] }> };
     const teacherDrafts = new Map<string, Draft>();

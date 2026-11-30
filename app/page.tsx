@@ -42,6 +42,12 @@ export default async function Home() {
     { href: '#roles', label: t('navTeachers') },
     { href: '#contact', label: t('navContact') },
   ];
+  const schoolFacts = [
+    { value: '46', label: t('factTeachers') },
+    { value: '500', label: t('factStudents') },
+    { value: '34', label: t('factClasses') },
+    { value: '18', label: t('factSubjects') },
+  ];
   return <main id="main-content" className="landing-page text-slate-900">
     <a href="#main-content" className="sr-only z-50 rounded-lg bg-white px-4 py-3 text-slate-900 shadow focus:not-sr-only focus:fixed focus:start-4 focus:top-4">{t('skipToContent')}</a>
     <section className="premium-grid-surface relative overflow-hidden border-b border-slate-200">
@@ -54,6 +60,8 @@ export default async function Home() {
             <Link href={destination} className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 text-sm font-semibold text-white no-underline shadow-lg shadow-slate-900/15 transition hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">{session ? t('primaryCta') : t('signedOutCta')}<Icon name="arrow" className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" /></Link>
             <a href="#platform" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white/80 px-6 text-sm font-semibold text-slate-700 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-slate-400 hover:bg-white hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">{t('secondaryCta')}</a>
           </div>
+          <div className="mt-8 grid max-w-xl grid-cols-2 gap-2 sm:grid-cols-4">{schoolFacts.map((fact) => <div key={fact.label} className="rounded-xl border border-slate-200/80 bg-white/75 px-3 py-2.5"><p className="text-xl font-extrabold tracking-tight text-slate-900">{fact.value}</p><p className="mt-0.5 text-xs font-medium text-slate-600">{fact.label}</p></div>)}</div>
+          <p className="mt-2 text-xs font-medium text-slate-500">{t('schoolYearFact')}</p>
           <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-200 pt-5 text-sm text-slate-600">{[t('featurePlanTitle'), t('featureProgressTitle'), t('featureReportsTitle')].map((item) => <span key={item} className="inline-flex items-center gap-2"><Icon name="check" className="h-4 w-4 text-emerald-700" />{item}</span>)}</div>
         </div>
         <div className="landing-rise landing-rise-delay min-w-0 lg:ps-2" role="img" aria-label={t('dashboardCaption')}>

@@ -10,7 +10,7 @@ export async function resolveQuizAccess(role: string, sessionUserId: string, tea
   const hasSubject = teacher.subjects.some(({ id }) => id === subjectId) || teacher.subjectTeacherAssignments.some(({ subjectId: assignedSubject }) => assignedSubject === subjectId);
   if (!hasClass || !hasSubject) return null;
   const [schoolClass, subject] = await Promise.all([
-    prisma.class.findUnique({ where: { id: classId }, select: { id: true, name: true, students: { orderBy: { name: 'asc' }, select: { id: true, name: true } } } }),
+    prisma.class.findUnique({ where: { id: classId }, select: { id: true, name: true, gradeId: true, students: { orderBy: { name: 'asc' }, select: { id: true, name: true } } } }),
     prisma.subject.findUnique({ where: { id: subjectId }, select: { id: true, name: true } }),
   ]);
   return schoolClass && subject ? { teacher, schoolClass, subject } : null;

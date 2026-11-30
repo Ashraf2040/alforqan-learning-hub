@@ -13,7 +13,7 @@ import { SEMESTERS } from '@/lib/academic-periods';
 type SchoolClass = { id: string; name: string };
 type Subject = { id: string; name: string; columns: MarkColumn[] };
 type EditInfo = { name: string | null; at: string | Date };
-type Student = { id: string; name: string; marks: Record<string, Record<string, number>>; gradedSubjectIds?: string[]; completedSubjectIds?: string[]; recordedColumns?: Record<string, string[]>; absentFinalExams?: Record<string, boolean>; lastEdited?: Record<string, { marks: EditInfo | null; quizzes: EditInfo | null }> };
+type Student = { id: string; name: string; marks: Record<string, Record<string, number>>; gradedSubjectIds?: string[]; completedSubjectIds?: string[]; recordedColumns?: Record<string, string[]>; absentFinalExams?: Record<string, boolean>; absentQuizzes?: Record<string,{first:boolean;second:boolean}>; lastEdited?: Record<string, { marks: EditInfo | null; quizzes: EditInfo | null }> };
 type Summary = { className: string; subjects: Subject[]; students: Student[]; curriculumFallback?: boolean; curriculumWarning?: string | null };
 
 function recordedColumnsFor(student: Student, subject: Subject) {
@@ -32,7 +32,9 @@ function ClassMarksPrintTable({ summary, academicYear, semester, rtl }: { summar
         const earned = subject.columns.filter((column) => recorded.has(column.field)).reduce((sum, column) => sum + Number(student.marks[subject.id]?.[column.field] ?? 0), 0);
         const possible = subject.columns.filter((column) => recorded.has(column.field)).reduce((sum, column) => sum + column.max, 0);
         const absent = student.absentFinalExams?.[subject.id] === true;
-        return <td key={subject.id} className="text-center"><bdi dir="ltr">{earned} / {possible}</bdi>{!complete && <span className="block font-semibold">{rtl ? 'درجة جزئية' : 'Partial marks'}</span>}{absent && <span className="block font-bold text-[#e16262]">{rtl ? 'غائب عن الاختبار النهائي' : 'Final exam absent'}</span>}</td>;
+        const quizzesAbsent=student.absentQuizzes?.[subject.id];
+        const incomplete=absent||Boolean(quizzesAbsent?.first&&quizzesAbsent?.second);
+        return <td key={subject.id} className="text-center">{incomplete?<span className="rounded-md bg-amber-50 px-2 py-1 font-bold text-amber-900">{rtl?'غير مكتمل':'Incomplete'}</span>:<><bdi dir="ltr">{earned} / {possible}</bdi>{!complete && <span className="block font-semibold">{rtl ? 'درجة جزئية' : 'Partial marks'}</span>}{quizzesAbsent&&(quizzesAbsent.first||quizzesAbsent.second)&&<span className="block text-[10px] font-semibold text-amber-800">{rtl?'متوسط الاختبار بعد استبعاد الغياب':'Quiz average excludes absent quiz'}</span>}</>}{absent && <span className="block font-bold text-[#e16262]">{rtl ? 'غائب عن الاختبار النهائي' : 'Final exam absent'}</span>}</td>;
       })}<td className="text-center font-bold"><bdi dir="ltr">{total}</bdi><span className="block">{everyoneComplete ? (rtl ? 'مكتمل' : 'Complete') : (rtl ? 'مسجل فقط' : 'Recorded only')}</span></td></tr>;
     })}</tbody></table>
   </section>;
