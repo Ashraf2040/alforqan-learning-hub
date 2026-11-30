@@ -48,7 +48,8 @@ export async function GET(request: NextRequest) {
     getEffectiveMarkScheme(subjectId, access.subject.name, access.schoolClass.gradeId, classId),
     getSharedQuizTotal(subjectId, classId, academicYear, semester),
   ]);
-  if (scheme.resolvedScope === 'defaults') return NextResponse.json({ error: 'Mark Setup is not configured for this class and subject.' }, { status: 400 });
+  // No class-specific override is normal: native subject columns are the
+  // effective Mark Setup until an explicit grade/class override is saved.
   if (quizTotal === null && scheme.columns.some((column) => column.quizAverage || column.field === 'workingQuiz')) return NextResponse.json({ error: 'Quiz total is not configured.' }, { status: 400 });
   const quizLimits = { firstMax: quizTotal ?? 0, secondMax: quizTotal ?? 0 };
   const columns = withQuizAverageColumn(scheme.columns, access.subject.name);

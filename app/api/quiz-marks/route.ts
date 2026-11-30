@@ -38,7 +38,10 @@ export async function GET(request: NextRequest) {
   if (quizTotal === null) return NextResponse.json({ error: 'Quiz total is not configured.' }, { status: 400 });
   const markScheme = await getEffectiveMarkScheme(subjectId, access.subject.name, gradeId, classId);
   const quizWeight = withQuizAverageColumn(markScheme.columns, access.subject.name).find((column) => column.quizAverage)?.max ?? null;
-  if (markScheme.resolvedScope === 'defaults' || !quizWeight) return NextResponse.json({ error: 'Quiz weight is not set in Mark Setup.' }, { status: 400 });
+  // The Mark Setup page presents the subject's native columns when no
+  // class/grade override exists. Those effective columns still contain the
+  // configured/default Quiz weight; rejecting `defaults` here hid every row.
+  if (!quizWeight) return NextResponse.json({ error: 'The effective Quiz column has no maximum. Review Mark Setup for this subject.' }, { status: 400 });
   return NextResponse.json({ className: access.schoolClass.name, scheme: scheme ?? { firstMax: 10, secondMax: 10 }, quizTotal, quizWeight, students: columns.map((student) => { const row = byStudent.get(student.id); return { ...student, firstQuiz: row?.firstQuiz ?? 0, secondQuiz: row?.secondQuiz ?? 0, firstQuizAbsent: row?.firstQuizAbsent ?? false, secondQuizAbsent: row?.secondQuizAbsent ?? false }; }) });
 }
 
